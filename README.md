@@ -37,7 +37,7 @@ projects/1/**
 .github/workflows/p1-ci.yml
 ```
 
-Edits to `projects/2/`, `projects/3/`, root Markdown, `KNOWLEDGE.md`, or `SKILL.md` do **not** wake Project 1 CI.
+Edits to `projects/2/`, `projects/3/`, root Markdown, `KNOWLEDGE.md`, `SKILL.md`, or any `*.md` file under `projects/1/` do **not** wake Project 1 CI.
 
 ![Path isolation](projects/1/docs/visuals/path-isolation.png)
 

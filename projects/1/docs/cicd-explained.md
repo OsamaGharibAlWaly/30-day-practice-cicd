@@ -24,12 +24,12 @@ The loop is intentionally boring. Boring is what makes a pipeline trustworthy.
 
 ![Path isolation](visuals/path-isolation.png)
 
-`p1-ci.yml` is triggered only by:
+`p1-ci.yml` is triggered only by non-Markdown changes under:
 
 - `projects/1/**`
 - `.github/workflows/p1-ci.yml`
 
-Changing `projects/2/`, `projects/3/`, the root README, or `KNOWLEDGE.md` does not wake Project 1 CI. That is the first monorepo lesson: **a path filter is a blast-radius control**.
+The workflow excludes `*.md` so editing `KNOWLEDGE.md`, `SKILL.md`, or project docs does not consume a runner. Changing `projects/2/`, `projects/3/`, or the root README also does not wake Project 1 CI. That is the first monorepo lesson: **a path filter is a blast-radius control**.
 
 The workflow is also path-filtered in pull requests. Do not make it a required PR check: a skipped path-filtered workflow produces no status, which can block a merge.
 

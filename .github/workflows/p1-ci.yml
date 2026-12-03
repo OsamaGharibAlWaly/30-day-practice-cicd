@@ -5,10 +5,12 @@ on:
     paths:
       - "projects/1/**"
       - ".github/workflows/p1-ci.yml"
+      - "!**/*.md"
   pull_request:
     paths:
       - "projects/1/**"
       - ".github/workflows/p1-ci.yml"
+      - "!**/*.md"
   workflow_dispatch:
     inputs:
       run_cd:
