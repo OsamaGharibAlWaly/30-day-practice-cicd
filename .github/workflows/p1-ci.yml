@@ -1,0 +1,100 @@
+name: P1 CI
+
+on:
+  push:
+    paths:
+      - "projects/1/**"
+      - ".github/workflows/p1-ci.yml"
+  pull_request:
+    paths:
+      - "projects/1/**"
+      - ".github/workflows/p1-ci.yml"
+  workflow_dispatch:
+    inputs:
+      run_cd:
+        description: "Type yes to run gated CD"
+        required: false
+        default: "no"
+        type: string
+      rollback_sha:
+        description: "Optional previous SHA/image tag to deploy"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: p1-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: projects/1
+
+jobs:
+  ci:
+    name: Lint, test, container smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: projects/1/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Lint and format check
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - name: Build container
+        run: docker build -t proj1-app:${{ github.sha }} .
+
+      - name: Smoke test container health
+        run: |
+          docker run -d --name proj1-smoke -p 8001:8000 proj1-app:${{ github.sha }}
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8001/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs proj1-smoke
+          exit 1
+
+      - name: Cleanup smoke container
+        if: always()
+        run: docker rm -f proj1-smoke || true
+
+      - name: Upload smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-smoke-${{ github.sha }}
+          path: projects/1/docs/visuals/path-isolation.png
+          retention-days: 1
+          if-no-files-found: ignore
+
+  cd:
+    name: Gated CD (manual only)
+    needs: ci
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_cd == 'yes' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy sandbox (simulated)
+        run: |
+          TARGET="${{ inputs.rollback_sha || github.sha }}"
+          echo "Approved gated deploy target: $TARGET"
+          echo "PREV_SHA=${{ inputs.rollback_sha }}"
+          echo "No image push or deploy runs from push, PR, or code injection."
