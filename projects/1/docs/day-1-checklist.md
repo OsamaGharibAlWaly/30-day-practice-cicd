@@ -46,6 +46,12 @@ Expected health body:
 - [ ] Run the workflow manually with `run_cd=yes`; confirm the gated job runs.
 - [ ] Confirm the smoke container is removed even when the health check fails.
 
+## Observed GitHub Actions run
+
+- Green CI run: [47090612985](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/47090612985)
+- Push event: CI passed; **Gated CD was skipped**, as designed.
+- This Markdown-only edit should not trigger `P1 CI` because the workflow excludes `*.md`.
+
 ## HALT rule
 
 If the same step fails twice:
