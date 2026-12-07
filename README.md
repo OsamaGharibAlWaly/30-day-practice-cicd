@@ -9,13 +9,14 @@ Public practice repository for 10 progressive CI/CD and DevSecOps projects. Day 
 ```text
 projects/
   1/  Python/FastAPI baseline CI/CD (active)
-  2/  Node/Next.js placeholder (not active)
+  2/  Node.js/Express supply-chain + rollback simulation (active)
   3/  Go service placeholder (not active)
 scripts/
   inject_code.py        path-guarded helper for code injection practice
   generate_visuals.py   regenerates the CI/CD diagrams
 .github/workflows/
   p1-ci.yml             path-scoped CI + manually gated CD
+  p2-ci.yml             path-scoped CI + SBOM + manual rollback sim
 ```
 
 Each `projects/<n>/` directory keeps `KNOWLEDGE.md` and `SKILL.md` beside each other.

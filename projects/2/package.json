@@ -1,0 +1,19 @@
+{
+  "name": "project-2-express-cicd",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Day 4-6 CI/CD practice app: Express + health probe + supply-chain checks",
+  "main": "app/server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node app/server.js",
+    "test": "node --test",
+    "audit:ci": "npm audit --omit=dev --audit-level=high"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

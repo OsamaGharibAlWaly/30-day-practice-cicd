@@ -1,0 +1,182 @@
+name: P2 CI
+
+on:
+  push:
+    paths:
+      - "projects/2/**"
+      - ".github/workflows/p2-ci.yml"
+      - "!**/*.md"
+  pull_request:
+    paths:
+      - "projects/2/**"
+      - ".github/workflows/p2-ci.yml"
+      - "!**/*.md"
+  workflow_dispatch:
+    inputs:
+      run_cd:
+        description: "Type yes to run gated Docker Compose rollback simulation"
+        required: false
+        default: "no"
+        type: string
+      simulate_failure:
+        description: "Type yes to inject FAIL_HEALTH=true for the new version"
+        required: false
+        default: "no"
+        type: string
+
+concurrency:
+  group: p2-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: projects/2
+
+jobs:
+  ci:
+    name: Audit, test, SBOM, container smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: projects/2/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Lockfile audit (high+ prod deps)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build container with GHA layer cache
+        uses: docker/build-push-action@v6
+        with:
+          context: projects/2
+          tags: proj2-app:${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=proj2
+          cache-to: type=gha,mode=max,scope=proj2
+
+      - name: Generate SBOM (Syft SPDX JSON)
+        uses: anchore/sbom-action@v0
+        with:
+          image: proj2-app:${{ github.sha }}
+          format: spdx-json
+          output-file: projects/2/sbom.spdx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-sbom-${{ github.sha }}
+          path: projects/2/sbom.spdx.json
+          retention-days: 1
+
+      - name: Smoke test container health
+        run: |
+          docker run -d --name proj2-smoke -p 8002:8000 proj2-app:${{ github.sha }}
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8002/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs proj2-smoke
+          exit 1
+
+      - name: Cleanup smoke container
+        if: always()
+        run: docker rm -f proj2-smoke || true
+
+  cd:
+    name: Gated CD (manual compose rollback simulation)
+    needs: ci
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_cd == 'yes' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build known-good v1 image
+        uses: docker/build-push-action@v6
+        with:
+          context: projects/2
+          tags: proj2-app:v1
+          load: true
+          cache-from: type=gha,scope=proj2
+          cache-to: type=gha,mode=max,scope=proj2
+
+      - name: Build candidate v2 image
+        uses: docker/build-push-action@v6
+        with:
+          context: projects/2
+          tags: proj2-app:v2
+          load: true
+          cache-from: type=gha,scope=proj2
+          cache-to: type=gha,mode=max,scope=proj2
+
+      - name: Deploy known-good v1 through reverse proxy
+        run: |
+          export APP_IMAGE=proj2-app:v1
+          export APP_VERSION=v1
+          export FAIL_HEALTH=false
+          export HOST_PORT=8082
+          docker compose up -d
+          chmod +x scripts/probe-compose.sh
+          ./scripts/probe-compose.sh http://127.0.0.1:8082/health 200 30
+
+      - name: Deploy candidate v2
+        env:
+          SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
+        run: |
+          export APP_IMAGE=proj2-app:v2
+          export APP_VERSION=v2
+          export FAIL_HEALTH=false
+          if [ "$SIMULATE_FAILURE" = "yes" ]; then
+            export FAIL_HEALTH=true
+            echo "Simulating broken release: FAIL_HEALTH=true"
+          fi
+          export HOST_PORT=8082
+          docker compose up -d
+          set +e
+          ./scripts/probe-compose.sh http://127.0.0.1:8082/health 200 30
+          status=$?
+          set -e
+          echo "CANDIDATE_STATUS=$status" >> "$GITHUB_ENV"
+          if [ "$status" -ne 0 ]; then
+            echo "Candidate failed health probe; rollback required."
+          else
+            echo "Candidate healthy; no rollback needed."
+          fi
+
+      - name: Roll back to v1 on failed probe
+        if: ${{ env.CANDIDATE_STATUS != '0' }}
+        run: |
+          echo "Rolling back to proj2-app:v1"
+          export APP_IMAGE=proj2-app:v1
+          export APP_VERSION=v1
+          export FAIL_HEALTH=false
+          export HOST_PORT=8082
+          docker compose up -d
+          ./scripts/probe-compose.sh http://127.0.0.1:8082/health 200 30
+          echo "Rollback succeeded: /health returned HTTP 200 through reverse proxy."
+
+      - name: Fail job after successful rollback demonstration
+        if: ${{ env.CANDIDATE_STATUS != '0' }}
+        run: |
+          echo "Rollback was verified, but the candidate release was unhealthy by design."
+          exit 1
+
+      - name: Cleanup compose stack
+        if: always()
+        run: docker compose down -v || true
