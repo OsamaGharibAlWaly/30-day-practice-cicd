@@ -44,6 +44,8 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+    env:
+      IMAGE: ghcr.io/osamagharibalwaly/30-day-practice-cicd/proj3-app:${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -77,9 +79,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: projects/3
-          tags: |
-            proj3-app:${{ github.sha }}
-            ghcr.io/osamagharibalwaly/30-day-practice-cicd/proj3-app:${{ github.sha }}
+          tags: ${{ env.IMAGE }}
           load: true
           push: ${{ github.event_name != 'pull_request' }}
           cache-from: type=gha,scope=proj3
@@ -88,7 +88,7 @@ jobs:
       - name: Generate SBOM (Syft SPDX JSON)
         uses: anchore/sbom-action@v0.24.4
         with:
-          image: proj3-app:${{ github.sha }}
+          image: ${{ env.IMAGE }}
           format: spdx-json
           output-file: projects/3/sbom.spdx.json
           upload-artifact: false
@@ -120,7 +120,7 @@ jobs:
       - name: Scan candidate image (Trivy JSON)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: proj3-app:${{ github.sha }}
+          image-ref: ${{ env.IMAGE }}
           format: json
           output: projects/3/trivy-candidate.json
           severity: HIGH,CRITICAL
@@ -142,9 +142,9 @@ jobs:
 
       - name: Smoke test liveness and readiness
         run: |
-          docker run -d --name p3-smoke -p 18083:8080 proj3-app:${{ github.sha }}
+          docker run -d --name p3-smoke -p 18083:8080 "$IMAGE"
           docker run -d --name p3-smoke-bad -p 18084:8080 \
-            -e FAIL_READY=true proj3-app:${{ github.sha }}
+            -e FAIL_READY=true "$IMAGE"
           for _ in $(seq 1 20); do
             good=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18083/healthz || true)
             bad=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18084/healthz || true)
