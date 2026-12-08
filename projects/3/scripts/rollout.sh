@@ -53,6 +53,8 @@ else
   echo "rollback verified: v1 still serves /healthz and /readyz"
   if [ "$simulate_failure" = "yes" ]; then
     echo "FAIL_READY=true was injected on purpose; failing the job after verified rollback." >&2
-    exit 1
+  else
+    echo "candidate was unhealthy; failing the job after verified rollback." >&2
   fi
+  exit 1
 fi

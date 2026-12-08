@@ -63,8 +63,9 @@ bash scripts/rollout.sh proj3-app:v1 proj3-app:v2 yes
 - `go vet ./...` — passed
 - `go test ./...` — passed (6 tests across 2 packages)
 - `golangci-lint run` — passed (v2.15.0, 0 issues)
-- `go test -race ./...` — not run locally: `-race requires cgo` and no gcc on this machine; verified in CI instead
+- `go test -race ./...` — not run locally: `-race requires cgo` and no gcc on this machine; passed in CI ([run 48088896943](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48088896943))
 - Docker build, Trivy, SBOM, rollout — not run locally (no Docker daemon); all run on `ubuntu-latest`
+- CI fixes found by running it for real: uppercase GHCR tag rejected, local tag pushed to Docker Hub, missing `docker/login-action` step, CVE diff path doubled by `defaults.run.working-directory`. The first failed run is kept as blocked evidence.
 
 ## 6. Code Injection Log
 

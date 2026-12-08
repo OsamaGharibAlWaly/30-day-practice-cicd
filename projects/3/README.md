@@ -56,8 +56,10 @@ Heavy rollout work is manual only: `workflow_dispatch` with `run_cd=yes` builds 
 
 ## Evidence
 
-- Green CI run: open the latest `P3 CI` run in the repository's Actions tab (run ID is recorded in `KNOWLEDGE.md` after the first push).
+- Green CI run: [P3 CI run 48088896943](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48088896943) — lint, race tests, distroless build, SBOM + attestation, Trivy CVE diff, smoke tests all passed.
 - CI workflow: [`.github/workflows/p3-ci.yml`](../../.github/workflows/p3-ci.yml).
-- Blocked PR evidence: the workflow is path-filtered (`!**/*.md`), so Markdown-only PRs skip CI entirely; the CVE diff and readiness gate are the two blocking controls (a new HIGH/CRITICAL CVE or a failing `/readyz` stops the rollout). A failed candidate dispatch run is kept as the rollback proof.
+- First blocked run: [run 48087087392](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48087087392) failed on the uppercase GHCR tag (fixed in the next commits) — real build-gate failure, kept as evidence.
+- Blocked rollout evidence: see the manual `simulate_failure=yes` dispatch linked below; it fails only after `v1` is re-verified.
+- Blocked PR evidence: the workflow is path-filtered (`!**/*.md`), so Markdown-only PRs skip CI entirely; the CVE diff and readiness gate are the two blocking controls (a new HIGH/CRITICAL CVE or a failing `/readyz` stops the rollout).
 
 No Docker is required on the laptop; everything container-related runs on `ubuntu-latest`.
