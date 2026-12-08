@@ -57,9 +57,10 @@ Heavy rollout work is manual only: `workflow_dispatch` with `run_cd=yes` builds 
 ## Evidence
 
 - Green CI run: [P3 CI run 48088896943](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48088896943) — lint, race tests, distroless build, SBOM + attestation, Trivy CVE diff, smoke tests all passed.
+- Green rollout drill: [run 48089865558](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48089865558) — `run_cd=yes`, candidate `v2` passed `/healthz` + `/readyz`, traffic switched.
+- Blocked rollback drill: [run 48090334155](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48090334155) — `simulate_failure=yes`. Candidate answered `/healthz=200` and `/readyz=503`; the job rolled back to `v1`, re-verified both endpoints, then failed on purpose.
+- First blocked run: [run 48087087392](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48087087392) failed on the uppercase GHCR tag (fixed later) — a real build-gate failure kept as evidence.
 - CI workflow: [`.github/workflows/p3-ci.yml`](../../.github/workflows/p3-ci.yml).
-- First blocked run: [run 48087087392](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48087087392) failed on the uppercase GHCR tag (fixed in the next commits) — real build-gate failure, kept as evidence.
-- Blocked rollout evidence: see the manual `simulate_failure=yes` dispatch linked below; it fails only after `v1` is re-verified.
-- Blocked PR evidence: the workflow is path-filtered (`!**/*.md`), so Markdown-only PRs skip CI entirely; the CVE diff and readiness gate are the two blocking controls (a new HIGH/CRITICAL CVE or a failing `/readyz` stops the rollout).
+- Path-filter evidence: the workflow ignores `**/*.md`, so Markdown-only PRs skip CI entirely; the CVE diff and readiness gate are the two blocking controls.
 
 No Docker is required on the laptop; everything container-related runs on `ubuntu-latest`.

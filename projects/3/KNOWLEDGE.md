@@ -66,6 +66,8 @@ bash scripts/rollout.sh proj3-app:v1 proj3-app:v2 yes
 - `go test -race ./...` — not run locally: `-race requires cgo` and no gcc on this machine; passed in CI ([run 48088896943](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48088896943))
 - Docker build, Trivy, SBOM, rollout — not run locally (no Docker daemon); all run on `ubuntu-latest`
 - CI fixes found by running it for real: uppercase GHCR tag rejected, local tag pushed to Docker Hub, missing `docker/login-action` step, CVE diff path doubled by `defaults.run.working-directory`. The first failed run is kept as blocked evidence.
+- Rollout drill (green) — [run 48089865558](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48089865558): candidate v2 passed both probes; traffic switched to v2 in 24s.
+- Rollout drill (blocked) — [run 48090334155](https://github.com/OsamaGharibAlWaly/30-day-practice-cicd/actions/runs/48090334155): with `FAIL_READY=true`, candidate answered `/healthz=200 /readyz=503`, rollback restored v1 (`/healthz=200 /readyz=200`), then the job exited 1 on purpose.
 
 ## 6. Code Injection Log
 

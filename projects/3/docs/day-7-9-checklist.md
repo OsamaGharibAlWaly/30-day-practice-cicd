@@ -30,8 +30,8 @@
 - [x] Rollback drill exits non-zero only after v1 is re-verified
 - [x] `README.md`, `docs/cicd-explained.md`, 4 diagrams
 - [x] `KNOWLEDGE.md` and `SKILL.md` updated beside each other
-- [ ] Record green CI run ID and any blocked-run evidence after the first push
-- [ ] Optional manual dispatch with `run_cd=yes` / `simulate_failure=yes` (quota-aware)
+- [x] Record green CI run ID (48088896943) and the first blocked run (48087087392, uppercase GHCR tag)
+- [x] Manual dispatch green rollout (`run_cd=yes`, run 48089865558) and failing-`/readyz` rollback (`simulate_failure=yes`, run 48090334155)
 
 ## Verification commands
 
