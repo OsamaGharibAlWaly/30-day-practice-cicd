@@ -111,7 +111,7 @@ jobs:
 
       - name: Attest SBOM (GitHub built-in attestation)
         if: ${{ github.event_name != 'pull_request' }}
-        uses: actions/attest-sbom@v4
+        uses: actions/attest@v4
         with:
           subject-name: ghcr.io/osamagharibalwaly/30-day-practice-cicd/proj3-app
           subject-digest: ${{ steps.build.outputs.digest }}
@@ -146,7 +146,7 @@ jobs:
           exit-code: "0"
 
       - name: CVE diff vs baseline image
-        run: python3 projects/3/scripts/trivy_diff.py projects/3/trivy-candidate.json projects/3/trivy-baseline.json
+        run: python3 scripts/trivy_diff.py trivy-candidate.json trivy-baseline.json
 
       - name: Smoke test liveness and readiness
         run: |
