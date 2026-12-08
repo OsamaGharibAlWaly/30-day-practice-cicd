@@ -50,6 +50,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: projects/3/go.mod
+          cache: false
 
       - name: gofmt check
         run: |
@@ -78,7 +79,7 @@ jobs:
           context: projects/3
           tags: |
             proj3-app:${{ github.sha }}
-            ghcr.io/${{ github.repository }}/proj3-app:${{ github.sha }}
+            ghcr.io/osamagharibalwaly/30-day-practice-cicd/proj3-app:${{ github.sha }}
           load: true
           push: ${{ github.event_name != 'pull_request' }}
           cache-from: type=gha,scope=proj3
@@ -104,7 +105,7 @@ jobs:
         if: ${{ github.event_name != 'pull_request' }}
         uses: actions/attest-sbom@v4
         with:
-          subject-name: ghcr.io/${{ github.repository }}/proj3-app
+          subject-name: ghcr.io/osamagharibalwaly/30-day-practice-cicd/proj3-app
           subject-digest: ${{ steps.build.outputs.digest }}
           sbom-path: projects/3/sbom.spdx.json
 
