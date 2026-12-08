@@ -1,0 +1,193 @@
+name: P3 CI
+
+on:
+  push:
+    paths:
+      - "projects/3/**"
+      - ".github/workflows/p3-ci.yml"
+      - "!**/*.md"
+  pull_request:
+    paths:
+      - "projects/3/**"
+      - ".github/workflows/p3-ci.yml"
+      - "!**/*.md"
+  workflow_dispatch:
+    inputs:
+      run_cd:
+        description: "Type yes to run the gated distroless rollout/rollback drill"
+        required: false
+        default: "no"
+        type: string
+      simulate_failure:
+        description: "Type yes to inject FAIL_READY=true on the candidate"
+        required: false
+        default: "no"
+        type: string
+
+concurrency:
+  group: p3-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: projects/3
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Lint, race tests, distroless build, SBOM, CVE diff
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: projects/3/go.mod
+
+      - name: gofmt check
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt needed on: $unformatted" >&2
+            exit 1
+          fi
+
+      - name: Lint (golangci-lint)
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+          working-directory: projects/3
+
+      - name: Race-detector tests
+        run: go test -race ./...
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build distroless image (GHA layer cache, pushed on non-PR)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: projects/3
+          tags: |
+            proj3-app:${{ github.sha }}
+            ghcr.io/${{ github.repository }}/proj3-app:${{ github.sha }}
+          load: true
+          push: ${{ github.event_name != 'pull_request' }}
+          cache-from: type=gha,scope=proj3
+          cache-to: type=gha,mode=max,scope=proj3
+
+      - name: Generate SBOM (Syft SPDX JSON)
+        uses: anchore/sbom-action@v0.24.4
+        with:
+          image: proj3-app:${{ github.sha }}
+          format: spdx-json
+          output-file: projects/3/sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: p3-sbom-${{ github.sha }}
+          path: projects/3/sbom.spdx.json
+          retention-days: 1
+
+      - name: Attest SBOM (GitHub built-in attestation)
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/attest-sbom@v4
+        with:
+          subject-name: ghcr.io/${{ github.repository }}/proj3-app
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: projects/3/sbom.spdx.json
+
+      - name: Scan SBOM for CVEs (Trivy)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: sbom
+          scan-ref: projects/3/sbom.spdx.json
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Scan candidate image (Trivy JSON)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: proj3-app:${{ github.sha }}
+          format: json
+          output: projects/3/trivy-candidate.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Scan baseline distroless image (Trivy JSON)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: gcr.io/distroless/static-debian12:nonroot
+          format: json
+          output: projects/3/trivy-baseline.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: CVE diff vs baseline image
+        run: python3 projects/3/scripts/trivy_diff.py projects/3/trivy-candidate.json projects/3/trivy-baseline.json
+
+      - name: Smoke test liveness and readiness
+        run: |
+          docker run -d --name p3-smoke -p 18083:8080 proj3-app:${{ github.sha }}
+          docker run -d --name p3-smoke-bad -p 18084:8080 \
+            -e FAIL_READY=true proj3-app:${{ github.sha }}
+          for _ in $(seq 1 20); do
+            good=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18083/healthz || true)
+            bad=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18084/healthz || true)
+            [ "$good" = "200" ] && [ "$bad" = "200" ] && break
+            sleep 1
+          done
+          test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18083/readyz)" = "200"
+          test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18084/readyz)" = "503"
+          if docker exec p3-smoke /bin/sh -c "exit 0" >/dev/null 2>&1; then
+            echo "unexpected shell found in image" >&2
+            exit 1
+          fi
+          echo "confirmed: no /bin/sh in the distroless image"
+
+      - name: Cleanup smoke containers
+        if: always()
+        run: docker rm -f p3-smoke p3-smoke-bad || true
+
+  cd:
+    name: Gated CD (manual distroless rollout/rollback drill)
+    needs: ci
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_cd == 'yes' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build known-good v1 and candidate v2 images
+        uses: docker/build-push-action@v6
+        with:
+          context: projects/3
+          tags: |
+            proj3-app:v1
+            proj3-app:v2
+          load: true
+          cache-from: type=gha,scope=proj3
+
+      - name: Readiness-gated rollout with rollback
+        env:
+          SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
+        run: bash scripts/rollout.sh proj3-app:v1 proj3-app:v2 "$SIMULATE_FAILURE"
+
+      - name: Cleanup rollout containers
+        if: always()
+        run: docker rm -f p3-stable p3-candidate || true

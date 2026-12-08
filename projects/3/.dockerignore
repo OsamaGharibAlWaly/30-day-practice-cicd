@@ -1,0 +1,5 @@
+docs
+scripts
+*.md
+sbom.spdx.json
+trivy-*.json

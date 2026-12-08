@@ -1,6 +1,6 @@
 # 30-Day Practice CI/CD Monorepo
 
-Public practice repository for 10 progressive CI/CD and DevSecOps projects. Day 1 starts with **Project 1: Python/FastAPI baseline CI/CD**.
+Public practice repository for 10 progressive CI/CD and DevSecOps projects. Projects 1–3 are complete: **FastAPI baseline**, **Express supply chain + rollback**, and **Go distroless hardening**.
 
 ![Project 1 CI/CD pipeline](projects/1/docs/visuals/pipeline-map.png)
 
@@ -10,13 +10,16 @@ Public practice repository for 10 progressive CI/CD and DevSecOps projects. Day 
 projects/
   1/  Python/FastAPI baseline CI/CD (active)
   2/  Node.js/Express supply-chain + rollback simulation (active)
-  3/  Go service placeholder (not active)
+  3/  Go microservice distroless + readiness gate (active)
 scripts/
   inject_code.py        path-guarded helper for code injection practice
-  generate_visuals.py   regenerates the CI/CD diagrams
+  generate_visuals.py   regenerates the Project 1 diagrams
+  generate_p2_visuals.py regenerates the Project 2 diagrams
+  generate_p3_visuals.py regenerates the Project 3 diagrams
 .github/workflows/
   p1-ci.yml             path-scoped CI + manually gated CD
   p2-ci.yml             path-scoped CI + SBOM + manual rollback sim
+  p3-ci.yml             path-scoped CI + CVE diff + manual readiness drill
 ```
 
 Each `projects/<n>/` directory keeps `KNOWLEDGE.md` and `SKILL.md` beside each other.
@@ -28,6 +31,14 @@ Each `projects/<n>/` directory keeps `KNOWLEDGE.md` and `SKILL.md` beside each o
 - [Injection log](projects/1/docs/injection-log.md)
 - [KNOWLEDGE.md](projects/1/KNOWLEDGE.md)
 - [SKILL.md](projects/1/SKILL.md)
+
+## Project 3 docs
+
+- [README with endpoints and evidence](projects/3/README.md)
+- [CI/CD explained with visuals](projects/3/docs/cicd-explained.md)
+- [Day 7–9 checklist](projects/3/docs/day-7-9-checklist.md)
+- [KNOWLEDGE.md](projects/3/KNOWLEDGE.md)
+- [SKILL.md](projects/3/SKILL.md)
 
 ## Path isolation
 
